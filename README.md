@@ -26,7 +26,7 @@ A tag that doesn't match `metadata.version` in `zarf.yaml` fails the build.
 2. Verify who built the package. The certificate identity is this repo's release workflow at that tag:
 
        zarf package verify zarf-package-osv-scanner-offline-amd64-0.1.0.tar.zst \
-         --certificate-identity https://github.com/OWNER/zarf-release-demo/.github/workflows/release.yml@refs/tags/v0.1.0 \
+         --certificate-identity https://github.com/obliviousorion/zarf-release-demo/.github/workflows/release.yml@refs/tags/v0.1.0 \
          --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 3. Move the `.tar.zst` into the air-gapped network (USB, data diode, ...). Nothing else is needed there: the signature
@@ -35,7 +35,7 @@ A tag that doesn't match `metadata.version` in `zarf.yaml` fails the build.
 4. Deploy, refusing anything unsigned (cluster must have `zarf init` done):
 
        zarf package deploy zarf-package-osv-scanner-offline-amd64-0.1.0.tar.zst --verify=always \
-         --certificate-identity https://github.com/OWNER/zarf-release-demo/.github/workflows/release.yml@refs/tags/v0.1.0 \
+         --certificate-identity https://github.com/obliviousorion/zarf-release-demo/.github/workflows/release.yml@refs/tags/v0.1.0 \
          --certificate-oidc-issuer https://token.actions.githubusercontent.com --confirm
        kubectl logs -n osv-scan job/osv-scan
 
