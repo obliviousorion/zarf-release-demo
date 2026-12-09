@@ -41,7 +41,10 @@ A tag that doesn't match `metadata.version` in `zarf.yaml` fails the build.
 
    To scan your own `go.mod`, replace the `osv-scan-input` ConfigMap and re-run the Job.
 
-Tested locally on kind v0.33.0 (Kubernetes v1.37.0) with Zarf v1.1.0, using a local cosign key in place of keyless
+Release v0.1.0 was checked from the published assets: checksums match, keyless verification passes with the identity above
+and fails with any other, and the package deploys with `--verify=always`.
+
+Also tested locally on kind v0.33.0 (Kubernetes v1.37.0) with Zarf v1.1.0, using a local cosign key in place of keyless
 signing: verification passes with the right key, fails with a wrong one, and the in-cluster scan of the sample
 `go.mod` reports 24 known vulnerabilities with no network access.
 
