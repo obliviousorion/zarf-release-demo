@@ -1,0 +1,28 @@
+apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: osv-scanner-offline
+  description: OSV-Scanner plus a pinned OSV vulnerability database snapshot, so a cluster with no internet access can scan dependencies.
+  version: 0.1.0
+components:
+- name: osv-scan
+  description: Job that scans the go.mod in the osv-scan-input ConfigMap against the bundled database.
+  manifests:
+  - name: osv-scan
+    namespace: osv-scan
+    files:
+    - manifests/namespace.yaml
+    - manifests/input.yaml
+    - manifests/job.yaml
+  images:
+  - name: localhost/osv-scanner-offline:2.7.1-osvdb-20261209
+    source: daemon
+  actions:
+    onDeploy:
+      onSuccess:
+      - wait:
+          cluster:
+            kind: Job
+            name: osv-scan
+            namespace: osv-scan
+            condition: complete

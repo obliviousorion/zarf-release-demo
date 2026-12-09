@@ -1,0 +1,68 @@
+# Builds the Zarf package, signs it with Sigstore keyless (GitHub OIDC, no stored keys),
+# verifies the signature against this workflow's identity, and publishes a GitHub Release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # dry run: builds, signs and verifies, but publishes nothing
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release (tag runs only)
+      id-token: write # request the OIDC token Sigstore keyless signing uses
+    env:
+      ZARF_VERSION: v1.1.0
+      ZARF_SHA256: 1d0c3f56cc29cce62610d81830efd7a08e46f57a94839c5feb7ee90edc81a844
+      IMAGE: localhost/osv-scanner-offline:2.7.1-osvdb-20261209
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Zarf (pinned + checksum verified)
+        run: |
+          curl -fsSL -o zarf "https://github.com/zarf-dev/zarf/releases/download/${ZARF_VERSION}/zarf_${ZARF_VERSION}_Linux_amd64"
+          echo "${ZARF_SHA256}  zarf" | sha256sum -c -
+          sudo install -m 0755 zarf /usr/local/bin/zarf
+
+      - name: Tag must match the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          want="v$(grep -m1 '^  version:' zarf.yaml | awk '{print $2}')"
+          [ "$want" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != zarf.yaml version ${want}"; exit 1; }
+
+      - name: Fetch OSV database snapshot
+        run: ./fetch-db.sh
+
+      - name: Build scanner image (stays in the local daemon; it ships inside the Zarf package)
+        run: docker build -t "$IMAGE" .
+
+      - name: Create package
+        run: zarf package create . --confirm -o build
+
+      - name: Sign (Sigstore keyless)
+        run: zarf package sign build/*.tar.zst --keyless --confirm
+
+      - name: Verify as a consumer would
+        run: |
+          zarf package verify build/*.tar.zst \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+      - name: Release evidence
+        run: |
+          cp db/SNAPSHOT build/osv-db-SNAPSHOT.txt
+          zarf package inspect sbom build/*.tar.zst --output build/sbom
+          cp build/sbom/*/images/*.json build/image-sbom.json
+          (cd build && sha256sum *.tar.zst osv-db-SNAPSHOT.txt image-sbom.json > SHA256SUMS)
+          ls -la build
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" build/*.tar.zst build/SHA256SUMS build/osv-db-SNAPSHOT.txt build/image-sbom.json --title "${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md

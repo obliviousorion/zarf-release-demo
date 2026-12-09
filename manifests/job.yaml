@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: osv-scan
+  namespace: osv-scan
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: osv-scanner
+          image: localhost/osv-scanner-offline:2.7.1-osvdb-20261209
+          # exit code 1 = vulnerabilities found; the scan itself still succeeded
+          command: ["/bin/sh", "-c", "/osv-scanner scan --offline-vulnerabilities -L /input/go.mod; rc=$?; [ $rc -le 1 ]"]
+          volumeMounts:
+            - name: input
+              mountPath: /input
+      volumes:
+        - name: input
+          configMap:
+            name: osv-scan-input
